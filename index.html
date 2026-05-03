@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Прокачка себя</title>
+
+<style>
+body {
+  font-family: Arial;
+  background: #111;
+  color: white;
+  padding: 20px;
+}
+
+input {
+  margin: 5px;
+  padding: 6px;
+}
+
+.block {
+  background: #222;
+  padding: 10px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+}
+
+button {
+  padding: 8px 12px;
+  margin-top: 10px;
+  cursor: pointer;
+}
+
+.cell {
+  display: inline-block;
+  width: 28px;
+  height: 28px;
+  margin: 3px;
+  background: #333;
+  text-align: center;
+  line-height: 28px;
+  cursor: pointer;
+  border-radius: 5px;
+}
+</style>
+
+</head>
+<body>
+
+<!-- 🔐 LOGIN -->
+<div id="loginScreen">
+  <h2>Вход</h2>
+  <input id="username" placeholder="Введите имя">
+  <br>
+  <button onclick="login()">Войти</button>
+</div>
+
+<!-- 📄 SETUP -->
+<div id="setupScreen" style="display:none">
+  <h2>Создание целей</h2>
+
+  <div id="goalForm"></div>
+
+  <button onclick="addGoalBlock()">+ добавить цель</button>
+  <br>
+  <button onclick="startWeek()">Готово</button>
+</div>
+
+<!-- 📊 TRACKER -->
+<div id="trackerScreen" style="display:none">
+  <h2>Трекер</h2>
+
+  <div id="stats"></div>
+  <div id="tracker"></div>
+
+  <button onclick="nextWeek()">Следующая неделя</button>
+</div>
+
+<script>
+
+let goals = [];
+let user = "";
+
+// ===== LOGIN =====
+function login() {
+  user = document.getElementById("username").value.trim();
+  if (!user) return;
+
+  loadData();
+
+  document.getElementById("loginScreen").style.display = "none";
+  document.getElementById("setupScreen").style.display = "block";
+
+  renderForm();
+}
+
+// ===== SAVE / LOAD =====
+function saveData() {
+  localStorage.setItem("user_" + user, JSON.stringify(goals));
+}
+
+function loadData() {
+  const data = localStorage.getItem("user_" + user);
+  if (data) goals = JSON.parse(data);
+}
+
+// ===== SETUP =====
+function addGoalBlock(name="", days=5, need=3) {
+  const container = document.createElement("div");
+  container.className = "block";
+
+  container.innerHTML = `
+    <input placeholder="Название цели" class="name" value="${name}">
+    <input type="number" placeholder="Дней" class="days" value="${days}">
+    <input type="number" placeholder="Нужно" class="need" value="${need}">
+  `;
+
+  document.getElementById("goalForm").appendChild(container);
+}
+
+function renderForm() {
+  document.getElementById("goalForm").innerHTML = "";
+
+  if (goals.length > 0) {
+    goals.forEach(g => addGoalBlock(g.name, g.cells.length, g.need));
+  }
+}
+
+function startWeek() {
+  const blocks = document.querySelectorAll("#goalForm .block");
+
+  goals = [];
+
+  blocks.forEach(b => {
+    const name = b.querySelector(".name").value;
+    const days = parseInt(b.querySelector(".days").value);
+    const need = parseInt(b.querySelector(".need").value);
+
+    if (!name || !days || !need) return;
+
+    goals.push({
+      name,
+      need,
+      cells: Array(days).fill(0)
+    });
+  });
+
+  saveData();
+
+  document.getElementById("setupScreen").style.display = "none";
+  document.getElementById("trackerScreen").style.display = "block";
+
+  renderTracker();
+}
+
+// ===== TRACKER =====
+function renderTracker() {
+  const t = document.getElementById("tracker");
+  t.innerHTML = "";
+
+  goals.forEach((g, gi) => {
+    const div = document.createElement("div");
+    div.className = "block";
+
+    let html = `<b>${g.name}</b><br>`;
+
+    g.cells.forEach((c, ci) => {
+      let symbol = "";
+      if (c === 1) symbol = "✔";
+      if (c === 2) symbol = "✖";
+
+      html += `<div class="cell" onclick="toggle(${gi},${ci})">${symbol}</div>`;
+    });
+
+    html += `<br><small>${getProgress(g)}</small>`;
+
+    div.innerHTML = html;
+    t.appendChild(div);
+  });
+
+  renderStats();
+}
+
+function toggle(gi, ci) {
+  let c = goals[gi].cells[ci];
+
+  if (c === 0) goals[gi].cells[ci] = 1;
+  else if (c === 1) goals[gi].cells[ci] = 2;
+  else goals[gi].cells[ci] = 0;
+
+  saveData();
+  renderTracker();
+}
+
+// ===== PROGRESS =====
+function getProgress(goal) {
+  let done = goal.cells.filter(c => c !== 0).length;
+  return `Прогресс: ${done}/${goal.need}`;
+}
+
+function renderStats() {
+  let total = goals.length;
+  let completed = goals.filter(g => {
+    return g.cells.filter(c => c !== 0).length >= g.need;
+  }).length;
+
+  document.getElementById("stats").innerHTML =
+    `Цели выполнено: ${completed}/${total}`;
+}
+
+// ===== NEW WEEK =====
+function nextWeek() {
+  goals.forEach(g => {
+    g.cells = g.cells.map(() => 0);
+  });
+
+  saveData();
+  renderTracker();
+}
+
+</script>
+
+</body>
+</html>
